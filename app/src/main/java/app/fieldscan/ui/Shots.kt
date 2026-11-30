@@ -108,7 +108,7 @@ fun CaptureScreen(c: Catch, now: Long, onDone: () -> Unit) {
             val st by LocalContext.current.container.state.collectAsStateWithLifecycle()
             // a page that opened with this catch, and a found page if this creature carries one
             val pages = listOfNotNull(Story.pages.getOrNull(st.story - 1)?.takeIf { st.pageAt >= c.time }?.let { it.title to it.text }) +
-                Story.bonus.filter { it.after == c.creature && st.catches.count { x -> x.creature == c.creature } == 1 }.map { it.title to it.text }
+                Story.bonusWith(c.creature, st).map { it.title to it.text }
             val coSeen = LocalContext.current.container
             if (pages.isNotEmpty()) {
                 LaunchedEffect(Unit) {

@@ -31,7 +31,7 @@ enum class Tier(val t: T, val about: T, val total: Int) {
 }
 
 /** For keepers: which place of the district is theirs. */
-enum class Most { OLDEST_TREE, LONGEST_STAIRS, LONGEST_BRIDGE, BUSIEST_CROSSING }
+enum class Most { OLDEST_TREE, LONGEST_STAIRS, LONGEST_BRIDGE, BUSIEST_CROSSING, OLDEST_SPRING }
 
 /**
  * One creature of the bestiary. Dwellers live in [habitat]; keepers in the [most] place of the district;
@@ -54,6 +54,8 @@ data class Creature(
     val body: Body,
     val most: Most? = null,
     val gives: Item? = null,
+    /** One of the returned: led out of the Hush, it settles in a place that stood empty (see [Rules.returned]). */
+    val back: Boolean = false,
 )
 
 object Bestiary {
@@ -62,6 +64,12 @@ object Bestiary {
         conds: List<Cond>, steps: List<Step>, riddle: T, hint: T, rumour: T, tells: List<String>, body: Body,
         most: Most? = null, gives: Item? = null,
     ) = Creature(id, tier, T(ru, en), habitat, kb, conds, steps, riddle, hint, rumour, tells, body, most, gives)
+
+    /** A returned dweller: flagged, and drawn a little see-through, as it's still half in the Hush. */
+    private fun r(
+        id: String, ru: String, en: String, habitat: Habitat, kb: Int,
+        conds: List<Cond>, steps: List<Step>, riddle: T, hint: T, rumour: T, tells: List<String>, body: Body,
+    ) = Creature(id, Tier.DWELLER, T(ru, en), habitat, kb, conds, steps, riddle, hint, rumour, tells, body.copy(alpha = minOf(body.alpha, .82f)), back = true)
 
     private val NIGHTS = setOf(DUSK, NIGHT)
 
@@ -96,7 +104,7 @@ object Bestiary {
             T("В тумане у реки кто-то идёт вдоль берега. Иди рядом и не сворачивай.", "In the fog by the river someone walks along the bank. Walk beside it and don't turn off."),
             listOf("tuman"), Body(Shape.HAIR, tone = 82, fur = .9f, furLen = 22f, droop = true, eyes = 1, amp = 5f), gives = Item.DROP),
         c("ost", Tier.DWELLER, "Остановочник", "Stopwaiter", Habitat.STOP, 1,
-            listOf(Window(setOf(DAWN))), listOf(Near(15), Wait(10)),
+            listOf(Window(setOf(DAWN))), listOf(Near(15), Wait(5)),
             T("Ждёт на остановках, где никто не ждёт. Показывается тем, кто встретил там рассвет и не уехал.",
                 "Waits at stops where nobody waits. Shows itself to those who met the dawn there and didn't leave."),
             T("…гул… ещё… подо…жди…", "…hum… wait… a bit…"),
@@ -322,6 +330,134 @@ object Bestiary {
             T("Лестничник ждёт наверху днём. А я под ступеньками, когда стемнеет.", "The Stairling waits at the top by day. And I'm under the steps once it's dark."),
             listOf("lest"), Body(Shape.SMALL, size = .7f, tone = 58, fur = .5f, furLen = 4f, ears = 2, eyes = 2, amp = 5f)),
 
+        // ——— the returned: dwellers she led out of the Hush, one for every kind of place; they settle in empty places ———
+        r("brodnik", "Бродник", "Fordling", Habitat.BRIDGE, 2,
+            listOf(Window(setOf(DAWN, DAY))), listOf(Middle, Face(Facing.EAST), Still(20)),
+            T("Помнит брод, который был здесь до моста. Утром встань посередине и посмотри на восток — оттуда раньше гнали стадо.",
+                "Remembers the ford that was here before the bridge. In the morning stand in the middle and look east: that's where the herd used to come from."),
+            T("…хлюп… бре…ду… вос…ток…", "…splash… wading… east…"),
+            T("Я долго был в Тишине. Женщина с прибором вывела меня за руку. У колодцев теперь снова скрипит Журавль.", "I was in the Hush a long time. A woman with a device led me out by the hand. The Wellsweep creaks by the wells again."),
+            listOf("zhuravl"), Body(Shape.HUNCH, size = 1.05f, tone = 68, fur = .5f, furLen = 9f, droop = true, horns = 1, arms = 1.2f)),
+        r("zhuravl", "Журавль", "Wellsweep", Habitat.SPRING, 2,
+            listOf(Window(setOf(DAY))), listOf(Near(10), FaceDown(30)),
+            T("Скрипит у колодцев и родников, как старый колодезный журавль. Днём опусти телефон экраном вниз, будто ведро в сруб, и подожди.",
+                "Creaks by wells and springs like an old well sweep. By day lower the phone face down, like a bucket into the well, and wait."),
+            T("…звон… скрип… ни…же…", "…chime… creak… lower…"),
+            T("У самого старого родника района живёт хозяин. Принеси ему каплю из другого родника — свою он и так знает.", "By the oldest spring in the district lives a keeper. Bring it a drop from another spring: its own it knows already."),
+            listOf("host_spring"), Body(Shape.PERCH, size = 1.2f, tone = 60, fur = .3f, furLen = 5f, lean = .6f, arms = 1.5f, eyes = 1)),
+        r("konduktor", "Кондуктор", "Conductor", Habitat.STOP, 1,
+            listOf(Window(setOf(DUSK))), listOf(Near(15), Morse(".--.", T("П", "P"))),
+            T("Проверяет билеты на остановках, где давно не ходят автобусы. В сумерках мигни ему «П» — проездной.",
+                "Checks tickets at stops where buses stopped running long ago. At dusk blink him a P: your pass."),
+            T("…гул… би…лет… предъ…яви…", "…hum… ticket… show…"),
+            T("Фонарщик снова зажигает фонари. Его забыли, когда провели электричество.", "The Lamplighter lights the lamps again. He was forgotten when electricity came."),
+            listOf("fonarshik"), Body(Shape.TALL, size = 1f, tone = 50, fur = .05f, lean = .3f, amp = 3f, eyes = 2)),
+        r("fonarshik", "Фонарщик", "Lamplighter", Habitat.LAMP, 2,
+            listOf(Window(setOf(DUSK))), listOf(Near(15), Dark(15), Morse("-", T("Т", "T"))),
+            T("В сумерках обходит фонари, как сто лет назад, с шестом и огнём. Прикрой телефон от света, подожди и мигни ему один раз — длинно.",
+                "At dusk he walks round the lamps as he did a hundred years ago, with a pole and a flame. Shade the phone from the light, wait, then blink to him once — long."),
+            T("…тик… ого…нёк… длин…но…", "…tick… flame… long…"),
+            T("На лестницах сидит Считун и считает ступени. Когда о нём забыли, он сбился и начал заново.", "On the stairs sits the Countling counting steps. When he was forgotten he lost count and started over."),
+            listOf("schitun"), Body(Shape.TALL, size = 1.2f, tone = 64, fur = .1f, glow = true, eyes = 0, arms = 1.4f, lean = .4f, amp = 3f)),
+        r("schitun", "Считун", "Countling", Habitat.STEPS, 1,
+            listOf(Window(setOf(DAY))), listOf(Near(60), Steps(60)),
+            T("Днём сидит на длинных лестницах и считает ступени. Пройди шестьдесят шагов вверх, не останавливаясь, — он досчитает с тобой.",
+                "By day he sits on long stairs counting the steps. Climb sixty steps without stopping and he'll count along with you."),
+            T("…шарк… раз… два… три…", "…scuff… one… two… three…"),
+            T("Мшанник растёт под деревьями, с северной стороны. Он медленный, но всё помнит.", "The Mossling grows under trees, on the north side. He's slow, but he remembers everything."),
+            listOf("mshanik"), Body(Shape.SMALL, size = .7f, tone = 70, fur = .3f, furLen = 4f, eyes = 2, amp = 5f)),
+        r("mshanik", "Мшанник", "Mossling", Habitat.TREE, 1,
+            listOf(Window(setOf(DAY))), listOf(Near(8), Face(Facing.NORTH), Hush(40)),
+            T("Живёт на стволах с северной стороны, там, где мох. Встань у дерева, посмотри на север и не трогай экран.",
+                "Lives on trunks on the north side, where the moss is. Stand by the tree, look north and leave the screen alone."),
+            T("…скрип… се…вер… ти…ше…", "…creak… north… hush…"),
+            T("Прятка снова играет на площадках. Только водить у неё некому.", "The Hider plays on the playgrounds again. Only there's nobody left to be it."),
+            listOf("pryatka"), Body(Shape.GNARL, size = .7f, tone = 58, fur = .9f, furLen = 4f, droop = true, eyes = 2, amp = 5f)),
+        r("pryatka", "Прятка", "Hider", Habitat.PLAYGROUND, 1,
+            listOf(Window(setOf(DAY))), listOf(Near(25), FaceDown(30)),
+            T("Играет в прятки на детских площадках. Водишь ты: положи телефон экраном вниз и считай до тридцати. Не подглядывай.",
+                "Plays hide-and-seek on playgrounds. You're it: lay the phone face down and count to thirty. No peeking."),
+            T("…скрип… раз… два… ищу…", "…squeak… one… two… coming…"),
+            T("На большом перекрёстке стоит Регулировщик. Светофоры его не слушаются, а он всё машет.", "At the big crossroads stands the Pointsman. The traffic lights don't obey him, but he keeps waving."),
+            listOf("reg"), Body(Shape.SMALL, size = .6f, tone = 80, fur = .4f, furLen = 5f, ears = 2, eyes = 2, amp = 6f)),
+        r("reg", "Регулировщик", "Pointsman", Habitat.CROSSING, 2,
+            listOf(Window(setOf(DAY))), listOf(Near(40), Face(Facing.NORTH), Face(Facing.EAST), Still(10)),
+            T("Стоит на перекрёстках пяти дорог и машет жезлом, которого нет. Днём повернись на север, потом на восток — как он — и замри.",
+                "Stands at five-road crossroads waving a baton that isn't there. By day turn north, then east, as he does, and freeze."),
+            T("…шорох… се…вер… вос…ток…", "…hiss… north… east…"),
+            T("На рассвете у храмов поёт Певчий. Тихо, чтобы никого не разбудить.", "At dawn the Chorister sings by the churches. Quietly, so as not to wake anyone."),
+            listOf("pevchiy"), Body(Shape.TALL, size = 1.05f, tone = 42, fur = .05f, arms = 1.5f, lean = -.2f, amp = 3f)),
+        r("pevchiy", "Певчий", "Chorister", Habitat.WORSHIP, 2,
+            listOf(Window(setOf(DAWN, DAY))), listOf(Near(30), Note(7)),
+            T("Утром тихо поёт у храмов. Подпой ему «соль» — долгую, ровную.",
+                "In the morning he sings softly by the churches. Sing along with him: a G, long and even."),
+            T("…бом… соль… о… о…", "…dong… G… o… o…"),
+            T("У забытых памятников теперь лежат цветы. Это Цветочница, она приходит в сумерках.", "There are flowers by the forgotten monuments now. That's the Flowerkeeper; she comes at dusk."),
+            listOf("cvetochnica"), Body(Shape.TALL, size = .9f, tone = 74, fur = .1f, furLen = 3f, eyes = 2, amp = 3f)),
+        r("cvetochnica", "Цветочница", "Flowerkeeper", Habitat.MEMORIAL, 1,
+            listOf(Window(setOf(DUSK))), listOf(Near(15), Face(Facing.TOWARD), Hush(60)),
+            T("Носит цветы к памятникам, о которых все забыли. В сумерках встань к памятнику лицом и минуту помолчи.",
+                "Brings flowers to monuments everyone has forgotten. At dusk face the monument and keep quiet for a minute."),
+            T("…стук… пом…ни… пом…ни…", "…knock… remember… remember…"),
+            T("На старой башне снова сидит Каланчёвый. Высматривает пожары, которых нет.", "The Firewatch sits on the old tower again. He looks out for fires that aren't there."),
+            listOf("kalancha"), Body(Shape.SQUAT, size = .8f, tone = 86, fur = .5f, furLen = 6f, eyes = 2, amp = 5f)),
+        r("kalancha", "Каланчёвый", "Firewatch", Habitat.TOWER, 2,
+            listOf(Window(NIGHTS)), listOf(Near(60), Face(Facing.NORTH), Face(Facing.SOUTH), Still(15)),
+            T("По ночам сидит на башнях и высматривает пожары, как с каланчи. Обведи город взглядом: на север, потом на юг — и замри.",
+                "At night he sits on towers looking out for fires, as from an old fire tower. Sweep the town with your eyes, north and then south, and freeze."),
+            T("…свист… ого…нь… смот…ри…", "…whistle… fire… look…"),
+            T("У причалов ждёт Паромщик. Парома давно нет, а он всё ждёт.", "By the piers the Ferryman waits. The ferry's long gone, but he's still waiting."),
+            listOf("paromshik"), Body(Shape.PERCH, size = 1.1f, tone = 40, fur = .4f, furLen = 5f, eyes = 3, amp = 4f)),
+        r("paromshik", "Паромщик", "Ferryman", Habitat.PIER, 2,
+            listOf(Window(setOf(DAY, DUSK))), listOf(Near(20), Wait(2)),
+            T("Ждёт на причалах паром, которого больше нет. Подожди с ним пару минут — он решит, что ты тоже на переправу.",
+                "He waits on piers for a ferry that no longer runs. Wait with him a couple of minutes and he'll think you're crossing too."),
+            T("…плеск… пере…пра…ва…", "…lap… the cross…ing…"),
+            T("По реке когда-то гнали плоты. Плотогон до сих пор идёт вдоль берега.", "Rafts used to be floated down the river. The Raftsman still walks along the bank."),
+            listOf("plotogon"), Body(Shape.HUNCH, size = 1f, tone = 56, fur = .6f, furLen = 10f, droop = true, arms = 1.4f)),
+        r("plotogon", "Плотогон", "Raftsman", Habitat.WATER, 2,
+            listOf(Window(setOf(DAWN, DAY))), listOf(Near(25), Face(Facing.UPSTREAM), Walk(100, water = true)),
+            T("Когда-то гнал плоты по реке. Посмотри против течения, откуда шли плоты, и пройди вдоль берега сто метров.",
+                "Once he floated rafts down the river. Look upstream, where the rafts came from, and walk a hundred metres along the bank."),
+            T("…плеск… пло…ты… вдоль…", "…lap… rafts… along…"),
+            T("В переходе играет Музыкант. Ему не хватает второго голоса.", "The Busker plays in the underpass. He's missing a second voice."),
+            listOf("muzykant"), Body(Shape.TALL, size = 1.1f, tone = 60, fur = .2f, furLen = 4f, lean = .5f, arms = 1.3f, amp = 4f)),
+        r("muzykant", "Музыкант", "Busker", Habitat.UNDERPASS, 1,
+            listOf(Window(setOf(DAY, DUSK))), listOf(Near(15), Note(2), Still(10)),
+            T("Играет в подземных переходах, только его никто не слышит. Подпой ему «ре» и постой — он доиграет.",
+                "He plays in underpasses, only no one hears him. Sing him a D and stand a while: he'll finish the tune."),
+            T("…эхо… ре… е… е…", "…echo… D… e… e…"),
+            T("Открыточник ждёт у почтовых ящиков. Ему никто не пишет с тех пор, как все пишут в телефон.", "The Postcarder waits by postboxes. Nobody has written to him since everyone started writing on their phones."),
+            listOf("otkrytochnik"), Body(Shape.TALL, size = .95f, tone = 96, fur = 0f, eyes = 2, amp = 6f, alpha = .7f)),
+        r("otkrytochnik", "Открыточник", "Postcarder", Habitat.POSTBOX, 1,
+            listOf(Window(setOf(DUSK))), listOf(Near(10), Hush(30), FaceDown(15)),
+            T("Ждёт у почтовых ящиков открыток, которые больше не шлют. В сумерках помолчи у ящика, а потом положи телефон экраном вниз — как открытку.",
+                "He waits by postboxes for postcards nobody sends any more. At dusk stand quietly by the box, then lay the phone face down, like a card."),
+            T("…шелест… с при…ве…том…", "…rustle… greetings… from…"),
+            T("На скамейке в сквере Шахматист думает над ходом. Уже лет сорок.", "On a bench in the square the Chessman is thinking over a move. For forty years now."),
+            listOf("shahmatist"), Body(Shape.SMALL, size = .75f, tone = 90, fur = .2f, ears = 1, eyes = 2, amp = 4f)),
+        r("shahmatist", "Шахматист", "Chessman", Habitat.BENCH, 1,
+            listOf(Window(setOf(DUSK))), listOf(Near(10), Still(40)),
+            T("Сидит на скамейке над доской, которой нет. Присядь напротив и подумай над ходом — сорок секунд не шевелись.",
+                "He sits on a bench over a board that isn't there. Sit opposite and think over your move: don't move for forty seconds."),
+            T("…вздох… твой… ход…", "…sigh… your… move…"),
+            T("Ночью на смотровых лежит Звездочёт и считает звёзды. Ему нужна темнота.", "At night the Stargazer lies on the viewpoints counting stars. He needs the dark."),
+            listOf("zvezdochet"), Body(Shape.SQUAT, size = .9f, tone = 50, fur = .4f, furLen = 5f, eyes = 2, lean = -.4f, amp = 4f)),
+        r("zvezdochet", "Звездочёт", "Stargazer", Habitat.VIEWPOINT, 2,
+            listOf(Window(setOf(NIGHT))), listOf(Near(40), Face(Facing.NORTH), Dark(30)),
+            T("Ночью на смотровых считает звёзды. Повернись к Полярной звезде — на север — и подожди в темноте, пока глаза привыкнут.",
+                "At night he counts stars on viewpoints. Turn to the Pole Star, north, and wait in the dark until your eyes adjust."),
+            T("…ветер… звёз…ды… се…вер…", "…wind… stars… north…"),
+            T("У аптек шуршит Рецептник. Он помнит все рецепты, за которыми так никто и не пришёл.", "The Scriptling rustles round the pharmacies. He remembers every prescription nobody ever picked up."),
+            listOf("receptnik"), Body(Shape.PERCH, size = 1.15f, tone = 46, fur = .3f, furLen = 6f, eyes = 4, glow = true, amp = 4f)),
+        r("receptnik", "Рецептник", "Scriptling", Habitat.PHARMACY, 1,
+            listOf(Window(setOf(DUSK))), listOf(Near(20), Hush(45)),
+            T("Шуршит у аптек старыми рецептами. В сумерках постой у двери и не трогай экран — он прочтёт тебе свой.",
+                "He rustles old prescriptions round the pharmacies. At dusk stand by the door and leave the screen alone: he'll read you his."),
+            T("…шурх… ре…цепт… ти…хо…", "…rustle… prescription… quiet…"),
+            T("Бродник помнит брод, что был до моста. По утрам выходит посмотреть, не гонят ли стадо.", "The Fordling remembers the ford before the bridge. In the mornings he comes out to see whether the herd's coming."),
+            listOf("brodnik"), Body(Shape.SMALL, size = .8f, tone = 76, fur = .6f, furLen = 5f, ears = 2, tail = true, eyes = 2, amp = 4f)),
+
         // ——— keepers ———
         c("host_tree", Tier.HOST, "Хозяин старого дерева", "Keeper of the Old Tree", Habitat.TREE, 4,
             listOf(Carry(Item.ACORN)), listOf(Near(15), Circle(3, ccw = false), Hush(180)),
@@ -351,6 +487,13 @@ object Bestiary {
             T("…шорох… все до…роги…", "…hiss… all… roads…"),
             T("Самое старое дерево помнит, где раньше был этот перекрёсток.", "The oldest tree remembers where this crossroads used to be."),
             listOf("host_tree"), Body(Shape.TALL, size = 1.4f, tone = 36, fur = .15f, eyes = 4, arms = 1.4f, lean = .3f, amp = 4f), most = Most.BUSIEST_CROSSING),
+        c("host_spring", Tier.HOST, "Хозяин старой воды", "Keeper of the Old Water", Habitat.SPRING, 4,
+            listOf(Carry(Item.DROP)), listOf(Near(15), FaceDown(30), Hush(120)),
+            T("Живёт у самого старого родника района и помнит, как сюда ходили с вёдрами всем двором. Принеси каплю из другого родника, положи телефон у воды экраном вниз и две минуты помолчи.",
+                "Lives by the district's oldest spring and remembers when the whole yard came here with buckets. Bring a drop from another spring, lay the phone face down by the water and keep quiet for two minutes."),
+            T("…звон… ка…пля… ста…рая…", "…chime… a drop… old…"),
+            T("Вся вода в районе когда-то начиналась здесь. Под самым длинным мостом течёт то, что я отпустил.", "All the water in the district once started here. Under the longest bridge flows what I let go."),
+            listOf("host_bridge"), Body(Shape.HAIR, size = 1.4f, tone = 76, fur = .9f, furLen = 24f, droop = true, eyes = 2, amp = 6f), most = Most.OLDEST_SPRING),
 
         // ——— wanderers ———
         c("tuman", Tier.WANDERER, "Туманник", "Fogling", Habitat.WATER, 3,
@@ -396,6 +539,27 @@ object Bestiary {
             T("…хруст… хо…лодно… стой…", "…crunch… cold… stay…"),
             T("Первоснежник ходит по свежему снегу. Мы с ним приходим в одну пору.", "First-Snow walks on fresh snow. We come in the same season."),
             listOf("sneg"), Body(Shape.FOG, size = .75f, tone = 160, fur = .5f, furLen = 6f, amp = 9f, alpha = .75f, eyes = 2)),
+        c("stuzhen", Tier.WANDERER, "Стужень", "Deepfrost", Habitat.WATER, 3,
+            listOf(Cond.Cold(-10.0)), listOf(Near(30), Still(20), Hush(30)),
+            T("Приходит в лютый мороз, от минус десяти, и встаёт у замёрзшей воды. Постой рядом не шевелясь, а потом убери телефон в карман и погрей руки.",
+                "Comes in a bitter frost, minus ten or colder, and stands by the frozen water. Stand beside it without moving, then put the phone in your pocket and warm your hands."),
+            T("…хруст… лю…тый… гре…йся…", "…crunch… bitter… warm up…"),
+            T("Морозник приходит и в лёгкий мороз. Я — только когда трещит.", "The Frostling comes even in a light frost. I come only when it crackles."),
+            listOf("moroz"), Body(Shape.FOG, size = 1.1f, tone = 170, fur = .6f, furLen = 8f, amp = 10f, alpha = .7f, eyes = 2)),
+        c("novolun", Tier.WANDERER, "Новолунник", "New-mooner", Habitat.VIEWPOINT, 3,
+            listOf(Cond.NewMoon, Window(setOf(NIGHT))), listOf(Near(40), Dark(60)),
+            T("Приходит в безлунные ночи, когда небо совсем тёмное. Встань на открытом месте и подожди в темноте минуту — он выйдет из неё.",
+                "Comes on moonless nights when the sky is fully dark. Stand in an open place and wait in the dark for a minute: it'll step out of it."),
+            T("…тс-с… не…ту… лу…ны…", "…shh… no… moon…"),
+            T("Лунный пёс бегает в полнолуние. Мы с ним как день и ночь: никогда не встречаемся.", "The Moon dog runs at the full moon. We're like day and night: we never meet."),
+            listOf("pyos"), Body(Shape.FOG, size = 1f, tone = 30, fur = .2f, amp = 12f, alpha = .5f, eyes = 2)),
+        c("znoy", Tier.WANDERER, "Зноец", "Heatling", Habitat.SPRING, 3,
+            listOf(Cond.Heat(25.0), Window(setOf(DAY))), listOf(Near(15), Still(30)),
+            T("Приходит в жару, от двадцати пяти градусов, и сидит у фонтанов и родников. Постой у воды в тени полминуты.",
+                "Comes in the heat, twenty-five degrees or more, and sits by fountains and springs. Stand by the water in the shade for half a minute."),
+            T("…звон… жа…ра… тень…", "…chime… heat… shade…"),
+            T("Капельник сидит у той же воды, только жара ему ни к чему.", "The Dripling sits by the same water, only he has no use for the heat."),
+            listOf("kapel"), Body(Shape.FOG, size = .9f, tone = 120, fur = .1f, amp = 14f, alpha = .6f, eyes = 2)),
 
         // ——— legend ———
         c("strazh", Tier.LEGEND, "Страж Слияния", "Confluence Warden", Habitat.VIEWPOINT, 6,
@@ -433,6 +597,9 @@ object Bestiary {
     val byId: Map<String, Creature> = all.associateBy { it.id }
     operator fun get(id: String) = byId.getValue(id)
 
-    /** Dwellers that may live in a place of [h], in a fixed order (the place's hash picks one). */
-    fun dwellersOf(h: Habitat): List<Creature> = all.filter { it.tier == Tier.DWELLER && it.habitat == h }
+    /** Dwellers that may live in a place of [h], in a fixed order (the place's hash picks one). The returned aren't here. */
+    fun dwellersOf(h: Habitat): List<Creature> = all.filter { it.tier == Tier.DWELLER && it.habitat == h && !it.back }
+
+    /** The returned who may settle in an empty place of [h]. */
+    fun returnedOf(h: Habitat): List<Creature> = all.filter { it.back && it.habitat == h }
 }

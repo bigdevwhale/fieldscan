@@ -75,6 +75,9 @@ object Sky {
 
     fun fullMoon(at: Long) = moon(at)[1] > 0.96
 
+    /** About a day and a half either side of the new moon. */
+    fun newMoon(at: Long) = moon(at)[1] < 0.03
+
     /** A moon glyph for the status line. */
     fun moonGlyph(at: Long): String {
         val age = moon(at)[0]

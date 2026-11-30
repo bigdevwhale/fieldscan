@@ -97,6 +97,10 @@ object Rules {
     const val DAY = 86_400_000L
     /** Share of fitting places that stay empty: not every lamp is haunted. */
     const val EMPTY = 0.4
+    /** Once the observer has this many kinds, the returned settle in the empty places … */
+    const val BACK_AT = 30
+    /** … all but this share of them, which stays empty for good. */
+    const val EMPTY_BACK = 0.2
     const val HOME_RADIUS = 50.0
     const val START_CHARGE = 600
     /** The trap holds no more than this many steps. */
@@ -126,6 +130,22 @@ object Rules {
         return list[(Hash.mix(h, 2) ushr 1).rem(list.size).toInt()]
     }
 
+    /**
+     * One of the returned for a place left empty by [dweller]: they move only into empty places, so nobody who
+     * already lives somewhere is moved out. Null if the place has a dweller or stays empty.
+     */
+    fun returned(p: Place): Creature? {
+        val list = Bestiary.returnedOf(p.habitat)
+        if (list.isEmpty()) return null
+        val h = Hash.of(p.id)
+        val u = Hash.unit(h, 1)
+        if (u >= EMPTY || u < EMPTY_BACK) return null
+        return list[(Hash.mix(h, 3) ushr 1).rem(list.size).toInt()]
+    }
+
+    /** The returned have come out of the Hush for this observer. */
+    fun backOpen(s: GameState) = s.caughtIds.size >= BACK_AT
+
     /** The keepers' places in the district: the oldest tree, the longest stairs and bridge, the busiest crossroads. */
     fun hosts(places: List<Place>): Map<Most, Place> {
         val m = HashMap<Most, Place>()
@@ -136,6 +156,9 @@ object Rules {
         places.filter { it.habitat == Habitat.STEPS }.maxByOrNull { it.size }?.let { m[Most.LONGEST_STAIRS] = it }
         places.filter { it.habitat == Habitat.BRIDGE }.maxByOrNull { it.size }?.let { m[Most.LONGEST_BRIDGE] = it }
         places.filter { it.habitat == Habitat.CROSSING }.maxByOrNull { it.ways }?.let { m[Most.BUSIEST_CROSSING] = it }
+        // the oldest spring or well by date; without dates the device just "knows" one
+        val springs = places.filter { it.habitat == Habitat.SPRING }
+        (springs.filter { it.year != null }.minByOrNull { it.year!! } ?: springs.minByOrNull { Hash.of(it.id) })?.let { m[Most.OLDEST_SPRING] = it }
         return m
     }
 
@@ -157,7 +180,10 @@ data class Moment(val now: Long, val me: Geo?, val weather: Weather, val state: 
         is Cond.Wind -> weather.wind >= c.ms
         Cond.Snow -> weather.snow
         Cond.Frost -> weather.frost
+        is Cond.Cold -> weather.temp <= c.t
+        is Cond.Heat -> weather.temp >= c.t
         Cond.FullMoon -> Sky.fullMoon(now) && Sky.moonPos(now, me ?: Geo(55.75, 37.62))[0] > 2
+        Cond.NewMoon -> Sky.newMoon(now)
         is Cond.With -> c.creature in memoryIds
         is Cond.Without -> c.creature !in memoryIds
         is Cond.Carry -> c.item in state.items
@@ -195,9 +221,11 @@ object Scanner {
             val open = m.open(c)
             out += Trace(p, c, d, me.bearing(p.at), strength(d, open), open, c.id in st.caughtIds)
         }
-        for (p in places) Rules.dweller(p)?.let { add(p, it) }
+        val back = Rules.backOpen(st)
+        for (p in places) (Rules.dweller(p) ?: if (back) Rules.returned(p) else null)?.let { add(p, it) }
         for ((most, p) in hosts) Bestiary.all.firstOrNull { it.most == most }?.let { add(p, it) }
-        st.home?.let { add(Rules.homePlace(it), Bestiary["porog"]) }
+        // every homeling lives at the door (the dawn and midnight ones had no trace and couldn't be caught)
+        st.home?.let { h -> for (c in Bestiary.all.filter { it.tier == Tier.HOMELY }) add(Rules.homePlace(h), c) }
         // wanderers: only in their weather
         for (c in Bestiary.all.filter { it.tier == Tier.WANDERER }) {
             if (!c.conds.filter { it !is Cond.Window }.all { m.ok(it) }) continue

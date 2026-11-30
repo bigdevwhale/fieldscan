@@ -43,7 +43,7 @@
 - **Legends** stand on points of the planet, like a whole-degree confluence.
 - **Homelings** settle at your own home.
 
-This beta has 50 creatures. A place always holds the same creature; about four in ten fitting places are empty.
+This beta has 72 creatures. A place always holds the same creature; about four in ten fitting places are empty. Once your bestiary holds 30 kinds, the returned (18 dwellers led out of the Hush) settle in half of those empty places; nobody already living somewhere is moved.
 
 ## A manual on every screen
 

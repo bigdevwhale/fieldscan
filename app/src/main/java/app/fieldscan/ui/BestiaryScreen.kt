@@ -69,6 +69,12 @@ fun BestiaryScreen(state: GameState, now: Long, onCard: (String) -> Unit, onRidd
         Gap(6.dp)
         val list = Bestiary.all.filter { it.tier == tier }
         T("${tier.t.of(ru)}: ${list.count { it.id in caught }} ${tr("из", "of")} ${list.size}. ${tier.about.of(ru)}", Ty.small)
+        val hushed = list.count { it.back }
+        if (hushed > 0 && !Rules.backOpen(state)) {
+            Gap(3.dp)
+            T(tr("Ещё $hushed — в Тишине. Они выйдут в пустые места, когда в бестиарии будет ${Rules.BACK_AT} видов.",
+                "$hushed more are in the Hush. They'll come out into the empty places once the bestiary holds ${Rules.BACK_AT} kinds."), Ty.small.copy(color = C.red))
+        }
         Gap(8.dp)
         val cols = 4
         list.chunked(cols).forEach { row ->

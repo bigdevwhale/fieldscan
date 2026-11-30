@@ -118,3 +118,33 @@ class WalkTrack(private val water: List<Geo>? = null) {
         if (l == null || l.at.dist(p.at) >= 2) last = p
     }
 }
+
+/**
+ * Staying at a place for a while (#7). Time counts while good fixes put the observer within reach of [place]; a weak
+ * fix (worse than [Rules.WEAK_GPS]) neither counts nor stops it. With the app in the background the GPS sleeps, so
+ * that time counts only if the first fix taken after coming back still finds the observer there. The track lives
+ * outside the screen, so leaving the rite and coming back doesn't reset it.
+ */
+class WaitTrack(private val place: Geo, val goalMs: Long, private val maxGap: Long = 15 * 60_000L) {
+    var waited = 0L; private set
+    /** True at the place, false away from it, null when the device can't tell (weak or old fix). */
+    var here: Boolean? = null; private set
+    /** The app went to the background and no fix has come since. */
+    val paused get() = pausedAt != null
+    val done get() = waited >= goalMs
+    private var lastAt: Long? = null
+    private var pausedAt: Long? = null
+
+    /** The app went to the background (its GPS stops): what comes next must be proved by a fresh fix. */
+    fun pause(now: Long) { if (pausedAt == null) pausedAt = now }
+
+    fun tick(now: Long, fix: Pt?) {
+        if (done || fix == null) return
+        pausedAt?.let { if (fix.time <= it) { here = null; return }; pausedAt = null }
+        if (fix.acc > Rules.WEAK_GPS) { here = null; return }
+        if (fix.at.dist(place) <= 60 + minOf(fix.acc, 40.0)) {
+            lastAt?.let { val gap = now - it; if (gap in 0..maxGap) waited = minOf(goalMs, waited + gap) }
+            lastAt = now; here = true
+        } else { lastAt = null; here = false }
+    }
+}

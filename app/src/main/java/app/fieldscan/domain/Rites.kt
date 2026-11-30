@@ -24,7 +24,12 @@ sealed interface Cond {
     data class Wind(val ms: Double) : Cond
     data object Snow : Cond
     data object Frost : Cond
+    /** At least as cold as [t] degrees. */
+    data class Cold(val t: Double) : Cond
+    /** At least as hot as [t] degrees. */
+    data class Heat(val t: Double) : Cond
     data object FullMoon : Cond
+    data object NewMoon : Cond
     /** Comes only to someone carrying this creature in memory. */
     data class With(val creature: String) : Cond
     /** Won't come to someone carrying this creature. */

@@ -45,6 +45,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.fieldscan.BuildConfig
 import app.fieldscan.Fix
@@ -55,6 +58,7 @@ import app.fieldscan.domain.HeadingTrack
 import app.fieldscan.domain.StepsTrack
 import app.fieldscan.domain.Pt
 import app.fieldscan.domain.Recentre
+import app.fieldscan.domain.WaitTrack
 import app.fieldscan.domain.WalkTrack
 import app.fieldscan.domain.Cond
 import app.fieldscan.domain.Facing
@@ -81,8 +85,19 @@ import kotlin.math.sin
 /** Steps already done at a place, kept for two hours so a rite can be left and resumed. */
 object RiteMemory {
     private val done = HashMap<String, Pair<Int, Long>>()
+    private val waits = HashMap<String, Pair<WaitTrack, Long>>()
     fun get(key: String): Int = done[key]?.takeIf { System.currentTimeMillis() - it.second < 2 * 3_600_000 }?.first ?: 0
-    fun put(key: String, i: Int) { done[key] = i to System.currentTimeMillis() }
+    fun put(key: String, i: Int) {
+        done[key] = i to System.currentTimeMillis()
+        if (i == 0) waits.keys.removeAll { it.startsWith("$key#") }
+    }
+    /** A wait step's clock: kept here, so leaving the rite screen (or the app) doesn't start it over (#7). */
+    fun wait(key: String, place: Geo, min: Int): WaitTrack {
+        val now = System.currentTimeMillis()
+        val w = waits[key]?.takeIf { now - it.second < 2 * 3_600_000 }?.first ?: WaitTrack(place, min * 60_000L)
+        waits[key] = w to now
+        return w
+    }
 }
 
 @Composable
@@ -192,13 +207,13 @@ fun RiteScreen(trace: Trace, m: Moment, places: List<Place>, onBack: () -> Unit,
         Gap(6.dp)
         steps.forEachIndexed { i, s ->
             val st = when { i < index -> 2; i == index && ready -> 1; else -> 0 }
-            StepCard(i, s, st, place, fix, moment, places, lastTouch, onSkip = { if ((BuildConfig.DEMO || BuildConfig.DEBUG) && i == index) advance.value() }) { if (i == index) advance.value() }
+            StepCard("${trace.key}#$i", i, s, st, place, fix, moment, places, lastTouch, onSkip = { if ((BuildConfig.DEMO || BuildConfig.DEBUG) && i == index) advance.value() }) { if (i == index) advance.value() }
         }
     }
 }
 
 @Composable
-private fun StepCard(i: Int, s: Step, st: Int, place: Place, fix: Fix?, m: Moment, places: List<Place>, lastTouch: Long, onSkip: () -> Unit, onDone: () -> Unit) {
+private fun StepCard(key: String, i: Int, s: Step, st: Int, place: Place, fix: Fix?, m: Moment, places: List<Place>, lastTouch: Long, onSkip: () -> Unit, onDone: () -> Unit) {
     val ru = LocalRu.current
     val shy = m.state.shy
     Column(
@@ -231,7 +246,7 @@ private fun StepCard(i: Int, s: Step, st: Int, place: Place, fix: Fix?, m: Momen
                 is Step.Dark -> DarkStep(s.sec, m, onDone)
                 is Step.Circle -> CircleStep(s, place, fix, onDone)
                 is Step.Steps -> StepsStep(s.n, onDone)
-                is Step.Wait -> WaitStep(s.min, place, fix, onDone)
+                is Step.Wait -> WaitStep(key, s.min, place, fix, onDone)
                 is Step.Walk -> WalkStep(s, fix, places, onDone)
                 is Step.Hush -> HushStep(s.sec, lastTouch, onDone)
             }
@@ -593,15 +608,38 @@ private fun LineSketch(a: Geo, b: Geo, fix: Fix?, endRed: Boolean) {
 }
 
 @Composable
-private fun WaitStep(min: Int, place: Place, fix: Fix?, onDone: () -> Unit) {
-    var t by remember { mutableFloatStateOf(0f) }
-    val here = fix?.at?.dist(place.at)?.let { it <= 60 } ?: false
-    val hereNow by rememberUpdatedState(here)
+private fun WaitStep(key: String, min: Int, place: Place, fix: Fix?, onDone: () -> Unit) {
+    val track = remember(key) { RiteMemory.wait(key, place.at, min) }
+    // in the background the GPS sleeps: the time away is counted only if a fresh fix finds you still here
+    val life = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(life, track) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) track.pause(System.currentTimeMillis()) }
+        life.addObserver(o)
+        onDispose { life.removeObserver(o) }
+    }
+    val fixNow by rememberUpdatedState(fix)
     val cb by rememberUpdatedState(onDone)
-    LaunchedEffect(Unit) { while (t < min * 60) { delay(1000); if (hereNow) t += 1 }; cb() }
-    val left = (min * 60 - t).toInt().coerceAtLeast(0)
-    T(if (here) tr("Осталось ", "Left ") + "%d:%02d".format(left / 60, left % 60) else tr("Вернись к месту — время стоит.", "Come back: the clock has stopped."), Ty.small)
-    Gap(4.dp); Progress(t / (min * 60))
+    var waited by remember { mutableLongStateOf(track.waited) }
+    var here by remember { mutableStateOf(track.here) }
+    var paused by remember { mutableStateOf(track.paused) }
+    LaunchedEffect(track) {
+        while (!track.done) {
+            track.tick(System.currentTimeMillis(), fixNow?.let { Pt(it.at, it.acc.toDouble(), it.time) })
+            waited = track.waited; here = track.here; paused = track.paused
+            delay(1000)
+        }
+        waited = track.waited
+        cb()
+    }
+    val left = ((track.goalMs - waited) / 1000).toInt().coerceAtLeast(0)
+    val clock = "%d:%02d".format(left / 60, left % 60)
+    T(when {
+        here == false -> tr("Вернись к месту — время стоит.", "Come back: the clock has stopped.")
+        paused -> tr("Осталось $clock. Проверяю, что ты на месте…", "Left $clock. Checking you're still here…")
+        here == null -> tr("Осталось $clock. Сигнал GPS слабый: время ждёт, но не сбрасывается.", "Left $clock. The GPS is weak: the clock waits but doesn't reset.")
+        else -> tr("Осталось ", "Left ") + clock
+    }, Ty.small.copy(color = if (here == false) C.red else C.muted))
+    Gap(4.dp); Progress(waited.toFloat() / track.goalMs)
 }
 
 @Composable

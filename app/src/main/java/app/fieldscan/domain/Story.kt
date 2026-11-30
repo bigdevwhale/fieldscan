@@ -11,7 +11,7 @@ data class Page(
     val tier: Tier? = null, val caught: Int = 0,
 )
 
-/** A page found aside from the thread: it opens the moment [after] is caught. */
+/** A page found aside from the thread: it opens the moment [after] is caught ([Story.BACK]: the first of the returned; [Story.ALL]: the last of all). */
 data class Bonus(val after: String, val title: T, val text: T)
 
 /** What the next page still waits for. */
@@ -174,9 +174,45 @@ object Story {
         Bonus("tuman", T("Туманник", "The Fogling"), T(
             "Туманник шёл к реке за полчаса до тумана, и туман тянулся следом. Я пошла за ним — и вышла к перилам с цифрой «6». Он привёл меня нарочно.",
             "The Fogling walked to the river half an hour before the fog, and the fog trailed after it. I followed, and came out at the railing with the \"6\". It led me there on purpose.")),
+        Bonus(BACK, T("Вернувшиеся", "The returned"), T(
+            "[Запись прибора.] На участке новые сигнатуры — в местах, что числились пустыми. В архиве Бюро таких нет. В метаданных у каждой одна и та же подпись: «Н. В.». Тишина отдаёт своих.",
+            "[Device entry.] New signatures in the district, in places listed as empty. The Bureau's archive has none like them. Each carries the same signature in its metadata: \"N. V.\" The Hush is giving its own back.")),
+        Bonus("host_spring", T("Старая вода", "The old water"), T(
+            "Хозяин старой воды помнит, как весь двор ходил сюда с вёдрами и каждый здоровался с водой. «Вода помнит тех, кто с ней здоровался», — сказал он. Прибор записал это без единой помехи.",
+            "The Keeper of the Old Water remembers the whole yard coming here with buckets, and everyone greeting the water. \"Water remembers those who greeted it,\" it said. The device recorded it without a crackle.")),
+        Bonus("novolun", T("Безлунная", "Moonless"), T(
+            "[Запись прибора.] В безлунную ночь эфир чище. На частоте Бюро слышно двенадцать несущих. Одна — без позывного: идёт со стороны Слияния и повторяет: «…иду… иду…».",
+            "[Device entry.] On a moonless night the air is clearer. Twelve carriers can be heard on the Bureau's frequency. One has no call sign: it comes from the Confluence and repeats, \"…coming… coming…\"")),
+        Bonus("stuzhen", T("Лютый", "Bitter"), T(
+            "В лютый мороз прибор садится за час. Я грела его за пазухой и шла дальше. Стужень шёл рядом до самого дома и у подъезда отстал — дальше ему нельзя, там тепло.",
+            "In a bitter frost the device goes flat in an hour. I kept it warm inside my coat and walked on. The Deepfrost walked beside me all the way home and fell behind at the door: it can't go further, it's warm in there.")),
+        Bonus(ALL, T("Полный архив", "The full archive"), T(
+            "[Запись прибора.] В бестиарии участка нет пустых строк. Такого не было ни у одного наблюдателя Бюро. Ночная передача, расшифровка: «Ты собрал всех. Теперь они не уйдут: их помнят. Я выведу ещё. Жди обновлений». — Н. В.",
+            "[Device entry.] The district's bestiary has no empty lines. No observer of the Bureau ever had that. A night transmission, decoded: \"You've gathered them all. Now they won't leave: they're remembered. I'll lead more out. Wait for updates.\" — N. V.")),
     )
 
-    fun bonusOpen(s: GameState): List<Bonus> = bonus.filter { it.after in s.caughtIds }
+    const val BACK = "@back"
+    const val ALL = "@all"
+
+    private fun opened(b: Bonus, s: GameState): Boolean = when (b.after) {
+        BACK -> s.caughtIds.any { Bestiary[it].back }
+        ALL -> s.caughtIds.containsAll(Bestiary.byId.keys)
+        else -> b.after in s.caughtIds
+    }
+
+    fun bonusOpen(s: GameState): List<Bonus> = bonus.filter { opened(it, s) }
+
+    /** The found pages that opened with the first catch of [creature]. */
+    fun bonusWith(creature: String, s: GameState): List<Bonus> {
+        if (s.catches.count { it.creature == creature } != 1) return emptyList()
+        return bonus.filter {
+            when (it.after) {
+                BACK -> Bestiary[creature].back && s.caughtIds.count { id -> Bestiary[id].back } == 1
+                ALL -> opened(it, s)
+                else -> it.after == creature
+            }
+        }
+    }
 
     /** What the next page waits for, or null when the journal is done. */
     fun waiting(s: GameState, now: Long): Wait? {

@@ -43,7 +43,10 @@ object Words {
         is Cond.Wind -> if (ru) "Сильный ветер, от ${c.ms.toInt()} м/с" else "A strong wind, ${c.ms.toInt()} m/s or more"
         Cond.Snow -> if (ru) "Снегопад" else "Snowfall"
         Cond.Frost -> if (ru) "Мороз" else "Frost"
+        is Cond.Cold -> if (ru) "Мороз от ${temp(c.t)}" else "A frost of ${temp(c.t)} or colder"
+        is Cond.Heat -> if (ru) "Жара от ${temp(c.t)}" else "Heat of ${temp(c.t)} or more"
         Cond.FullMoon -> if (ru) "Полная луна над горизонтом" else "A full moon above the horizon"
+        Cond.NewMoon -> if (ru) "Новолуние, ночь без луны" else "A new moon, a night without a moon"
         is Cond.With -> (if (ru) "В памяти: " else "In memory: ") + Bestiary[c.creature].name.of(ru)
         is Cond.Without -> (if (ru) "Не брать с собой: " else "Don't carry: ") + Bestiary[c.creature].name.of(ru)
         is Cond.Carry -> (if (ru) "С собой: " else "Carrying: ") + c.item.t.of(ru)
@@ -109,8 +112,8 @@ object Words {
             else "Walk round the place, 5–70 m away from it; the device counts the angle by GPS. Right at the centre doesn't count, so keep some distance. The direction matters. Can't get round (a lawn, a big road)? Stand somewhere else within 100 m of the place and press \"Centre here\": hold still for 10 seconds and the rounds go round you instead, counted afresh."
         is Step.Steps -> if (ru) "Прибор считает шаги шагомером телефона. Поднимайся по лестнице (или иди в горку), пока не наберёшь ${s.n} шагов. Встанешь дольше чем на 25 секунд — счёт начнётся заново."
             else "The device counts steps with the phone's step counter. Go up the stairs (or uphill) until you've taken ${s.n} steps. Stop for more than 25 seconds and the count starts over."
-        is Step.Wait -> if (ru) "Будь в пределах 60 м от места, ходить можно. Уйдёшь дальше — таймер встанет и пойдёт, когда вернёшься."
-            else "Stay within 60 m of the place; you may move about. Go further and the timer stops until you're back."
+        is Step.Wait -> if (ru) "Будь в пределах 60 м от места, ходить можно. Уйдёшь дальше — таймер встанет и пойдёт, когда вернёшься. Слабый GPS время не сбрасывает. Приложение можно свернуть: когда откроешь, прибор проверит по GPS, что ты на месте, и засчитает время."
+            else "Stay within 60 m of the place; you may move about. Go further and the timer stops until you're back. A weak GPS doesn't reset it. You can put the app away: when you open it again, the device checks by GPS that you're still here and counts the time."
         is Step.Walk -> if (ru) "Метры считаются по GPS, только шагом (не на транспорте)." + (if (s.water) " «Вдоль воды» — не дальше 250 м от реки, причала или моста; дальше метры не идут." else "")
             else "Metres are counted by GPS, on foot only (not on transport)." + (if (s.water) " \"Along the water\" means within 250 m of a river, pier or bridge; further away nothing counts." else "")
         is Step.Hush -> if (ru) "Не касайся экрана. Телефон можно убрать в карман, но приложение должно остаться открытым."
@@ -151,6 +154,7 @@ object Words {
             app.fieldscan.domain.Most.LONGEST_STAIRS -> if (ru) "самая длинная лестница района" else "the longest stairs in the district"
             app.fieldscan.domain.Most.LONGEST_BRIDGE -> if (ru) "самый длинный мост района" else "the longest bridge in the district"
             app.fieldscan.domain.Most.BUSIEST_CROSSING -> if (ru) "самый большой перекрёсток района" else "the biggest crossroads in the district"
+            app.fieldscan.domain.Most.OLDEST_SPRING -> if (ru) "самый старый родник или колодец района" else "the oldest spring or well in the district"
             null -> c.habitat.name(ru)
         }
         Tier.LEGEND -> if (ru) "пересечение целых градусов" else "a whole-degree confluence"

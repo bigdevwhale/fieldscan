@@ -44,7 +44,7 @@ class StoryTest {
 
     @Test
     fun bonusCreaturesExist() {
-        Story.bonus.forEach { Bestiary[it.after] }
+        Story.bonus.filter { it.after != Story.BACK && it.after != Story.ALL }.forEach { Bestiary[it.after] }
     }
 
     @Test

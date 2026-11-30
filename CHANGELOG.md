@@ -6,6 +6,34 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.16.0] - 2026-11-30
+
+- 22 new creatures, 72 in all: 18 returned dwellers come out once your bestiary holds 30 kinds, plus a new keeper and three wanderers (bitter frost, moonless nights, heat).
+- The Stopwaiter waits 5 minutes, not 10; the wait no longer resets or skips (#7).
+- The Wakeling and the Midnighter can now be caught.
+- Five new journal pages.
+
+<details>
+<summary>In detail</summary>
+
+### Added
+- **The returned (#7):** 18 dwellers, one for every kind of place (the Fordling, the Lamplighter, the Ferryman, the Stargazer…). Once the bestiary holds 30 kinds they settle in half of the empty places; nobody already living somewhere moves. Until then the bestiary says how many are still in the Hush.
+- **The Keeper of the Old Water** at the district's oldest spring or well. It wants the drop the Wellkeeper gives.
+- **Three wanderers:** the Deepfrost (−10° or colder), the New-mooner (moonless nights) and the Heatling (+25° or hotter).
+- **Five found journal pages:** for the first of the returned, the Keeper of the Old Water, the New-mooner, the Deepfrost, and the whole bestiary caught.
+
+### Fixed
+- **The wait no longer resets or skips (#7):** the clock is kept outside the screen, so leaving the rite doesn't start it over. Time with the app in the background counts only if the first fix after you come back still finds you at the place. A weak GPS fix no longer stops the clock, and the fix's own error is allowed for.
+- **The Wakeling and the Midnighter had no trace** at home and couldn't be found at all.
+
+</details>
+
+<!-- tg
+Существ стало 72: когда в бестиарии 30 видов, в пустые места приходят вернувшиеся – 18 обитателей, выведенных из Тишины. Ещё новый хозяин у самого старого родника и три странника: для лютого мороза, безлунной ночи и жары.
+Остановочника теперь ждать 5 минут, а не 10, и таймер не сбрасывается, если свернуть приложение или поймать слабый GPS.
+Будильника и Полуночника теперь можно поймать.
+-->
+
 ## [0.15.1] - 2026-11-22
 
 ### Fixed

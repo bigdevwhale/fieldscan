@@ -6,6 +6,7 @@ import app.fieldscan.domain.HeadingTrack
 import app.fieldscan.domain.Pt
 import app.fieldscan.domain.Recentre
 import app.fieldscan.domain.StepsTrack
+import app.fieldscan.domain.WaitTrack
 import app.fieldscan.domain.WalkTrack
 import app.fieldscan.sense.Yin
 import org.junit.Assert.assertEquals
@@ -125,5 +126,54 @@ class TracksTest {
         val still = HeadingTrack()
         repeat(151) { still.add(it * 360.0 / 150 % 360, moving = false, dt = .2) }
         assertEquals(0.0, still.rounds(false), 1e-9)
+    }
+
+    // #7: the Stopwaiter's wait
+
+    @Test fun waitCountsWhileThere() {
+        val t = WaitTrack(o, 5 * 60_000L)
+        for (s in 0..300) t.tick(s * 1000L, Pt(at(10.0, 0.0), 8.0, s * 1000L))
+        assertTrue(t.done)
+        assertEquals(true, t.here)
+    }
+
+    @Test fun waitStopsAwayAndDoesntCountTheWayBack() {
+        val t = WaitTrack(o, 10 * 60_000L)
+        for (s in 0..60) t.tick(s * 1000L, Pt(at(10.0, 0.0), 8.0, s * 1000L))
+        val before = t.waited
+        t.tick(120_000, Pt(at(300.0, 0.0), 8.0, 120_000))
+        assertEquals(false, t.here)
+        t.tick(180_000, Pt(at(10.0, 0.0), 8.0, 180_000))
+        assertEquals(before, t.waited)
+    }
+
+    @Test fun weakFixNeitherCountsNorStops() {
+        val t = WaitTrack(o, 10 * 60_000L)
+        t.tick(0, Pt(at(10.0, 0.0), 8.0, 0))
+        // a weak fix throws the observer 200 m off: the clock waits, it doesn't break
+        t.tick(30_000, Pt(at(200.0, 0.0), 90.0, 30_000))
+        assertNull(t.here)
+        t.tick(60_000, Pt(at(10.0, 0.0), 8.0, 60_000))
+        assertEquals(60_000L, t.waited)
+        // a so-so fix just past 60 m still counts: its own error is allowed for
+        t.tick(61_000, Pt(at(80.0, 0.0), 30.0, 61_000))
+        assertEquals(true, t.here)
+    }
+
+    @Test fun backgroundCountsOnlyIfStillThere() {
+        val stay = WaitTrack(o, 10 * 60_000L)
+        stay.tick(0, Pt(at(5.0, 0.0), 8.0, 0))
+        stay.pause(1_000)
+        // the frozen fix from before the pause proves nothing
+        stay.tick(200_000, Pt(at(5.0, 0.0), 8.0, 0))
+        assertTrue(stay.paused); assertEquals(0L, stay.waited)
+        stay.tick(240_000, Pt(at(5.0, 0.0), 8.0, 239_000))
+        assertEquals(240_000L, stay.waited)
+
+        val left = WaitTrack(o, 10 * 60_000L)
+        left.tick(0, Pt(at(5.0, 0.0), 8.0, 0))
+        left.pause(1_000)
+        left.tick(240_000, Pt(at(500.0, 0.0), 8.0, 239_000))
+        assertEquals(0L, left.waited)
     }
 }
